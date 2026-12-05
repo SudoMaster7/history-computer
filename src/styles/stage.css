@@ -342,7 +342,13 @@
 
 .stageScreen__view {
   position: relative;
-  flex: none;
+  /* A fase fica com a altura que sobra depois do topo e dos botoes: em tela
+     baixa ela encolhe, em vez de empurrar os botoes para fora da tela. */
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-block: 2px solid color-mix(in srgb, var(--era) 60%, black);
 }
 
@@ -350,12 +356,11 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 192 / 128;
-  /* Em tela baixa o canvas nao empurra os botoes para fora. */
-  max-height: 52dvh;
+  aspect-ratio: 1 / 1;
+  max-height: 100%;
   object-fit: contain;
   image-rendering: pixelated;
-  background: #000;
+  background: transparent;
 }
 
 .stageScreen__toast {
@@ -395,16 +400,16 @@
 }
 
 .stageScreen__controls {
-  flex: 1;
+  flex: none;
   display: grid;
   /* Como um controle: direcao na esquerda, acao na direita. */
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: minmax(96px, 168px);
+  grid-template-rows: clamp(64px, 13dvh, 132px);
   grid-auto-rows: auto;
   /* Encostado embaixo, onde os polegares alcancam. */
   align-content: end;
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   min-height: 0;
 }
 
@@ -1099,4 +1104,67 @@
 
 .clearCard__go {
   margin-top: var(--space-1);
+}
+
+/* --- portoes da fase B (D90) --- */
+
+/* Ler bits: a fileira gravada, so para olhar (nao e botao). */
+span.gatePanel__bit {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-1);
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-high);
+}
+
+span.gatePanel__bit[data-on='true'] {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 22%, var(--surface-high));
+}
+
+/* Tabela-verdade: as linhas, com a da vez em destaque. */
+.gatePanel__truth {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.gatePanel__truth li[data-now='true'] {
+  color: var(--bg);
+  background: var(--warning);
+  border-radius: 4px;
+  padding: 0 var(--space-1);
+}
+
+.gatePanel__truth li[data-done='true'] {
+  text-decoration: line-through;
+}
+
+/* Senhas: uma por linha, em fonte de largura fixa para contar caracteres. */
+.gatePanel__keys--column {
+  flex-direction: column;
+}
+
+.gatePanel__password {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.gatePanel__keys > button:disabled {
+  opacity: 0.4;
+}
+
+.gatePanel__newProgram {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }

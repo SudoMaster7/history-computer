@@ -255,8 +255,8 @@ button[aria-pressed='true'] {
 
 /* Controles: um gamepad. Direcao escura; acoes com tampa colorida. */
 .stageScreen__controls {
-  /* Botoes mais altos: ocupam a sobra embaixo da fase, onde o polegar alcanca. */
-  grid-template-rows: minmax(96px, 220px);
+  /* Botoes um pouco mais baixos (D90): a fase ganha tela; o alvo segue bem acima de 44 px. */
+  grid-template-rows: clamp(64px, 13dvh, 132px);
   background: linear-gradient(180deg, transparent, rgb(0 0 0 / 25%)),
     repeating-linear-gradient(90deg, transparent 0 7px, rgb(255 255 255 / 2%) 7px 8px);
 }

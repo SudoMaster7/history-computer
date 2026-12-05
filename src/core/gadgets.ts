@@ -15,6 +15,9 @@
 
 export type GateKind = 'AND' | 'OR';
 
+/** Porta da tabela-verdade (Era 2, fase B): as do circuito e o OU exclusivo. */
+export type LogicOp = GateKind | 'XOR';
+
 /** Era 1: o tecido mostra um trecho que se repete; faltam os ultimos fios. */
 export interface PatternGadget {
   kind: 'pattern';
@@ -74,13 +77,74 @@ export interface ClassifyGadget {
   examples?: number[][];
 }
 
+/*
+ * Portoes da fase B de cada era (D90): a mesma ideia da era, pensada de outro
+ * jeito, para a segunda fase nao repetir o painel da primeira. Todos sao em
+ * rodadas: cada toque certo avanca uma rodada (`at`), toque errado conta erro.
+ */
+
+/** Era 1, fase B: laco. Quantas vezes repetir o trecho para tecer `total` fios? */
+export interface LoopGadget {
+  kind: 'loop';
+  rounds: { unit: string[]; total: number; options: number[] }[];
+}
+
+/** Era 2, fase B: tabela-verdade. A lampada acende com estas duas chaves? */
+export interface TruthGadget {
+  kind: 'truth';
+  op: LogicOp;
+  /** Cada linha: as duas chaves (ligada = true). */
+  rows: boolean[][];
+}
+
+/** Era 3, fase B: ler bits. Que numero esta gravado nesta fileira? */
+export interface DecodeGadget {
+  kind: 'decode';
+  width: number;
+  rounds: { value: number; options: number[] }[];
+}
+
+/**
+ * Era 4, fase B: pacotes fora de ordem. `order[k]` e o numero de sequencia do
+ * pacote mostrado na posicao k; toca-se nos pacotes na ordem 1, 2, 3...
+ */
+export interface PacketsGadget {
+  kind: 'packets';
+  word: string;
+  order: number[];
+}
+
+/** Era 5, fase B: senha forte. Qual das senhas de cada rodada e a mais dificil de adivinhar? */
+export interface PasswordGadget {
+  kind: 'password';
+  rounds: string[][];
+}
+
+/**
+ * Era 6, fase B: rotular. Com os exemplos carimbados, o jogador carimba
+ * programas novos como seguro (0) ou virus (1). E virus quem tem `attrs[attr] === value`.
+ */
+export interface LabelGadget {
+  kind: 'label';
+  attr: number;
+  value: number;
+  examples: number[][];
+  tests: number[][];
+}
+
 export type GadgetData =
   | PatternGadget
   | CircuitGadget
   | BitsGadget
   | RouteGadget
   | CipherGadget
-  | ClassifyGadget;
+  | ClassifyGadget
+  | LoopGadget
+  | TruthGadget
+  | DecodeGadget
+  | PacketsGadget
+  | PasswordGadget
+  | LabelGadget;
 
 export type GadgetKind = GadgetData['kind'];
 
@@ -226,8 +290,59 @@ export function cipherText(g: CipherGadget): string {
 }
 
 /** Programa com estas caracteristicas e virus para esta regra? */
-export function isVirus(g: ClassifyGadget, attrs: readonly number[]): boolean {
+export function isVirus(g: ClassifyGadget | LabelGadget, attrs: readonly number[]): boolean {
   return attrs[g.attr] === g.value;
+}
+
+/** Saida de uma porta para duas chaves. */
+export function logicOutput(op: LogicOp, a: boolean, b: boolean): boolean {
+  if (op === 'AND') return a && b;
+  if (op === 'OR') return a || b;
+  return a !== b;
+}
+
+/** Laco: quantas vezes o trecho repete para chegar ao total. */
+export function loopTimes(round: { unit: readonly string[]; total: number }): number {
+  return round.unit.length > 0 ? round.total / round.unit.length : 0;
+}
+
+/**
+ * Forca de uma senha: comprimento (ate 16) e quatro pontos por tipo de caractere
+ * usado (minuscula, maiuscula, numero, simbolo). Conta simples de proposito:
+ * ensina que tamanho e mistura pesam mais que trocar uma letra por numero.
+ */
+export function passwordStrength(password: string): number {
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter((re) => re.test(password));
+  return Math.min(password.length, 16) + kinds.length * 4;
+}
+
+/** A senha mais forte da rodada (o indice). */
+export function strongestPassword(options: readonly string[]): number {
+  let best = 0;
+  options.forEach((p, i) => {
+    if (passwordStrength(p) > passwordStrength(options[best] ?? '')) best = i;
+  });
+  return best;
+}
+
+/** O toque certo de cada rodada dos portoes em rodadas (fase B). */
+function roundAnswers(g: GadgetData): number[] {
+  switch (g.kind) {
+    case 'loop':
+      return g.rounds.map((r) => r.options.indexOf(loopTimes(r)));
+    case 'truth':
+      return g.rows.map((r) => (logicOutput(g.op, Boolean(r[0]), Boolean(r[1])) ? 1 : 0));
+    case 'decode':
+      return g.rounds.map((r) => r.options.indexOf(r.value));
+    case 'packets':
+      return g.order.map((_, seq) => g.order.indexOf(seq));
+    case 'password':
+      return g.rounds.map((options) => strongestPassword(options));
+    case 'label':
+      return g.tests.map((attrs) => (isVirus(g, attrs) ? 1 : 0));
+    default:
+      return [];
+  }
 }
 
 // --- estado e toques -----------------------------------------------------------
@@ -264,6 +379,17 @@ export function targetCount(g: GadgetData, s: GadgetState): number {
       return g.choices[s.at]?.length ?? 0;
     case 'classify':
       return 0;
+    case 'loop':
+      return g.rounds[s.at]?.options.length ?? 0;
+    case 'truth':
+    case 'label':
+      return 2;
+    case 'decode':
+      return g.rounds[s.at]?.options.length ?? 0;
+    case 'packets':
+      return g.order.length;
+    case 'password':
+      return g.rounds[s.at]?.length ?? 0;
   }
 }
 
@@ -327,6 +453,12 @@ export function pressTarget(g: GadgetData, s: GadgetState, index: number): Press
     }
     case 'classify':
       return same;
+    default: {
+      const answers = roundAnswers(g);
+      if (answers[next.at] !== index) return finish(false, true);
+      next.at += 1;
+      return finish(next.at >= answers.length, false);
+    }
   }
 }
 
@@ -358,6 +490,8 @@ export function referencePresses(g: GadgetData): number[] {
       return bestRoute(g);
     case 'classify':
       return [];
+    default:
+      return roundAnswers(g);
   }
 }
 
@@ -394,6 +528,49 @@ export function validateGadget(g: GadgetData): string[] {
       break;
     case 'classify':
       break;
+    case 'loop':
+      if (g.rounds.length === 0) errors.push('laco sem rodada');
+      g.rounds.forEach((r, i) => {
+        if (r.unit.length === 0 || r.total % r.unit.length !== 0)
+          errors.push(`laco ${i}: o total nao e um numero inteiro de trechos`);
+      });
+      break;
+    case 'truth':
+      if (g.rows.length === 0) errors.push('tabela sem linha');
+      g.rows.forEach((r, i) => {
+        if (r.length !== 2) errors.push(`tabela ${i}: a linha precisa de duas chaves`);
+      });
+      break;
+    case 'decode':
+      if (g.rounds.length === 0) errors.push('leitura sem rodada');
+      g.rounds.forEach((r, i) => {
+        if (r.value < 0 || r.value >= 2 ** g.width) errors.push(`leitura ${i}: nao cabe nos bits`);
+      });
+      break;
+    case 'packets': {
+      if (g.order.length !== g.word.length)
+        errors.push('pacotes e letras em quantidades diferentes');
+      const sorted = [...g.order].sort((a, b) => a - b);
+      if (sorted.some((v, i) => v !== i)) errors.push('pacotes sem numeracao de 0 a n-1');
+      break;
+    }
+    case 'password':
+      if (g.rounds.length === 0) errors.push('senha sem rodada');
+      g.rounds.forEach((options, i) => {
+        const best = passwordStrength(options[strongestPassword(options)] ?? '');
+        if (options.filter((p) => passwordStrength(p) === best).length !== 1)
+          errors.push(`senha ${i}: empate na mais forte`);
+      });
+      break;
+    case 'label':
+      if (g.tests.length === 0) errors.push('rotulo sem programa para carimbar');
+      if (!g.examples.some((e) => isVirus(g, e)) || !g.examples.some((e) => !isVirus(g, e)))
+        errors.push('rotulo sem exemplo dos dois tipos');
+      break;
+  }
+  if (g.kind === 'loop' || g.kind === 'decode') {
+    if (referencePresses(g).some((p) => p < 0))
+      errors.push('dispositivo sem a resposta certa no painel');
   }
   return errors;
 }

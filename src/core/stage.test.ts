@@ -513,6 +513,70 @@ describe('fase: inimigos novos', () => {
   });
 });
 
+describe('fase: investida e bombardeiro (D90)', () => {
+  it('a investida anda devagar longe e dispara quando ve o Bit', () => {
+    const { def } = stage([
+      '.S.C........c.......................G',
+      '#####################################',
+    ]);
+    let s = initialRun(def);
+    s = stepRun(def, s, {}).state;
+    expect(Math.abs(s.enemies[0]!.vx)).toBeCloseTo(STAGE.WALKER_SPEED);
+    for (let i = 0; i < 400 && Math.abs(s.enemies[0]!.vx) <= STAGE.WALKER_SPEED; i += 1) {
+      s = stepRun(def, s, {}).state;
+    }
+    expect(Math.abs(s.enemies[0]!.vx)).toBeCloseTo(STAGE.CHARGER_SPEED);
+  });
+
+  it('o bombardeiro vem para cima do Bit e solta bomba quando ele esta embaixo', () => {
+    const { def } = stage([
+      '....................',
+      '..........b.........',
+      '....................',
+      '....................',
+      '.S.C...............G',
+      '####################',
+    ]);
+    let s = initialRun(def);
+    const x0 = s.enemies[0]!.x;
+    let bombs = 0;
+    let hits = 0;
+    for (let i = 0; i < 600; i += 1) {
+      const out = stepRun(def, s, {});
+      s = out.state;
+      bombs = Math.max(bombs, s.shots.filter((shot) => shot.enemy && shot.vx === 0).length);
+      hits += out.events.filter((e) => e.type === 'hit').length;
+    }
+    expect(s.enemies[0]!.x).toBeLessThan(x0);
+    expect(bombs).toBeGreaterThan(0);
+    // Parado embaixo dele, o Bit acaba levando bomba.
+    expect(hits).toBeGreaterThan(0);
+  });
+
+  it('pisar no bombardeiro e na investida derruba sem gastar carga', () => {
+    const { def } = stage(['.S.C.....c...........G', '######################']);
+    const s = initialRun(def);
+    const e = s.enemies[0]!;
+    const above = { ...s, x: e.x, y: e.y - STAGE.BODY_H - 1, vy: 3, grounded: false };
+    const out = stepRun(def, above, {});
+    expect(out.events.some((ev) => ev.type === 'stomp')).toBe(true);
+    expect(out.state.ammo).toBe(s.ammo);
+  });
+
+  it('o robo atravessa uma fase com investida e bombardeiro', () => {
+    const { def } = stage([
+      '...........................................................',
+      '...........................................................',
+      '..................................b........................',
+      '...........................................................',
+      '...........................................................',
+      '.S.C...........c.................................c.......G..',
+      '###########################################################',
+    ]);
+    expect(referenceRun(def, [], 'dificil')).toMatchObject({ done: true, restarts: 0 });
+  });
+});
+
 describe('fase: municao, terreno e dificuldade (D82)', () => {
   it('cada tiro gasta uma carga, e sem carga nao sai tiro', () => {
     const { def } = stage(FLAT);

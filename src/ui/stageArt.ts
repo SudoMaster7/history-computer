@@ -54,46 +54,169 @@ export interface StageArt {
 }
 
 /** Largura e altura da janela da fase, em px da fase. */
-export const VIEW_W = T * 12;
-export const VIEW_H = T * 8;
-/** As duas linhas de cima da planta sao so ceu: a janela comeca abaixo delas. */
-const VIEW_TOP = T * 2;
+export const VIEW_W = T * 10;
+/** A planta inteira na altura (D90): a fase ocupa a tela que os botoes cederam. */
+export const VIEW_H = T * 10;
+const VIEW_TOP = 0;
 
 /** Onde a camera fica: o Bit a um terco da largura. */
 export function cameraX(def: StageDef, s: RunState): number {
   const max = Math.max(0, def.cols * T - VIEW_W);
-  return Math.round(Math.max(0, Math.min(max, s.x - VIEW_W / 3)));
+  // Arredonda o Bit e desconta um deslocamento inteiro: camera e boneco andam o
+  // mesmo pixel juntos. Arredondar `s.x - VIEW_W / 3` (53,33 px com 10 colunas)
+  // fazia o Bit tremer um pixel para frente e para tras ao andar.
+  return Math.max(0, Math.min(max, Math.round(s.x) - Math.floor(VIEW_W / 3)));
 }
 
 function tile(ctx: Ctx, art: StageArt, index: number, x: number, y: number): void {
   ctx.drawImage(art.tiles, index * T, 0, T, T, x, y, T, T);
 }
 
-function drawSky(ctx: Ctx, era: EraId, cam: number, t: number): void {
+/**
+ * Ceu da era com silhuetas em paralaxe. A fase usa a janela inteira; a faixa do
+ * menu passa a propria largura, altura e quanto de chao fica embaixo.
+ */
+export function drawSky(
+  ctx: Ctx,
+  era: EraId,
+  cam: number,
+  t: number,
+  w: number = VIEW_W,
+  h: number = VIEW_H,
+  ground: number = T * 2,
+): void {
   const [top, bottom] = SKY[era];
-  const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, top);
   grad.addColorStop(1, bottom);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.fillRect(0, 0, w, h);
   // Duas camadas de silhueta em paralaxe: da a sensacao de corrida.
   for (let layer = 0; layer < 2; layer += 1) {
     const speed = layer === 0 ? 0.2 : 0.45;
-    const h = layer === 0 ? 46 : 30;
+    const tall = layer === 0 ? 46 : 30;
     ctx.fillStyle = layer === 0 ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.28)';
     const offset = (cam * speed) % 48;
-    for (let x = -offset - 48; x < VIEW_W + 48; x += 48) {
+    for (let x = -offset - 48; x < w + 48; x += 48) {
       const seed = Math.floor((x + cam * speed) / 48);
       const bump = ((seed * 37) % 5) * 4;
-      ctx.fillRect(Math.round(x), VIEW_H - h - bump - 32, 32, h + bump);
+      ctx.fillRect(Math.round(x), h - tall - bump - ground, 32, tall + bump);
     }
   }
+  drawAmbient(ctx, era, cam, t, w, h - ground);
   // Brilhos lentos no ceu.
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   for (let i = 0; i < 6; i += 1) {
-    const x = (i * 53 - cam * 0.1 + VIEW_W * 2) % VIEW_W;
+    const x = (i * 53 - cam * 0.1 + w * 2) % w;
     const y = 8 + ((i * 29) % 40);
     if ((Math.floor(t / 400) + i) % 3 !== 0) ctx.fillRect(Math.round(x), y, 1, 1);
+  }
+}
+
+/**
+ * Vida no fundo, por era (D90): vapor subindo das fabricas, valvulas piscando,
+ * bits caindo, pacotes cruzando o ceu, o feixe de varredura e neuronios ligados.
+ * Tudo sai de `t` e da camera, sem estado: e enfeite, atras do jogo.
+ */
+function drawAmbient(ctx: Ctx, era: EraId, cam: number, t: number, w: number, floor: number): void {
+  const accent = METAL[era];
+  const slow = cam * 0.3;
+  // Janelinhas acesas nas silhuetas, piscando devagar.
+  for (let i = 0; i < 9; i += 1) {
+    const x = Math.round((((i * 61 - slow) % (w + 40)) + w + 40) % (w + 40)) - 20;
+    const y = floor - 18 - ((i * 23) % 30);
+    if ((Math.floor(t / 900) + i * 3) % 5 === 0) continue;
+    ctx.fillStyle = `${accent}55`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  if (era === 'mecanica') {
+    // Vapor: bolinhas que sobem e somem.
+    for (let i = 0; i < 5; i += 1) {
+      const life = ((t / 30 + i * 40) % 160) / 160;
+      const x = Math.round(((((i * 89 - slow) % w) + w) % w) + Math.sin(life * 6 + i) * 3);
+      const y = Math.round(floor - 30 - life * 60);
+      ctx.fillStyle = `rgba(255,240,220,${0.22 * (1 - life)})`;
+      const r = 2 + Math.round(life * 3);
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  } else if (era === 'logica') {
+    // Valvulas: filamentos laranja que acendem e apagam.
+    for (let i = 0; i < 6; i += 1) {
+      const x = Math.round((((i * 43 - slow) % w) + w) % w);
+      const y = 14 + ((i * 17) % 30);
+      const on = (Math.floor(t / 300) + i) % 3 !== 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(x - 2, y - 4, 5, 8);
+      ctx.fillStyle = on ? 'rgba(255,160,60,0.7)' : 'rgba(120,80,40,0.4)';
+      ctx.fillRect(x - 1, y - 2, 3, 4);
+    }
+  } else if (era === 'codigo') {
+    // Chuva de bits: colunas de 0 e 1 em pixel (traco e quadrado).
+    for (let i = 0; i < 8; i += 1) {
+      const x = Math.round((((i * 31 - cam * 0.15) % w) + w) % w);
+      const y = Math.round(((t / 25 + i * 37) % (floor + 10)) - 10);
+      ctx.fillStyle = `${accent}66`;
+      if ((i + Math.floor(t / 500)) % 2 === 0) ctx.fillRect(x, y, 1, 4);
+      else {
+        ctx.fillRect(x - 1, y, 3, 1);
+        ctx.fillRect(x - 1, y + 3, 3, 1);
+        ctx.fillRect(x - 1, y, 1, 4);
+        ctx.fillRect(x + 1, y, 1, 4);
+      }
+    }
+  } else if (era === 'redes') {
+    // Cabos no ceu e pacotes correndo por eles.
+    for (let k = 0; k < 2; k += 1) {
+      const y = 18 + k * 22;
+      ctx.fillStyle = 'rgba(160,200,255,0.12)';
+      ctx.fillRect(0, y, w, 1);
+      for (let i = 0; i < 3; i += 1) {
+        const x =
+          Math.round((((t / (12 + k * 6) + i * 90 - cam * 0.2) % (w + 20)) + w + 20) % (w + 20)) -
+          10;
+        ctx.fillStyle = `${accent}aa`;
+        ctx.fillRect(x, y - 1, 4, 3);
+      }
+    }
+  } else if (era === 'seguranca') {
+    // Feixe de varredura que desce e sobe, e cadeados brilhando.
+    const y = Math.round(10 + ((Math.sin(t / 1400) + 1) / 2) * (floor - 30));
+    ctx.fillStyle = `${accent}22`;
+    ctx.fillRect(0, y, w, 2);
+    for (let i = 0; i < 4; i += 1) {
+      const x = Math.round((((i * 71 - slow) % w) + w) % w);
+      const ly = 16 + ((i * 19) % 26);
+      const glow = (Math.floor(t / 600) + i) % 4 === 0 ? 0.7 : 0.3;
+      ctx.fillStyle = `rgba(200,180,255,${glow})`;
+      ctx.fillRect(x, ly, 4, 3);
+      ctx.fillRect(x + 1, ly - 2, 2, 2);
+    }
+  } else {
+    // Rede neural: pontos ligados, com um pulso correndo pela ligacao.
+    const nodes = [0, 1, 2, 3, 4].map((i) => ({
+      x: Math.round((((i * 53 - slow) % (w + 30)) + w + 30) % (w + 30)) - 15,
+      y: 14 + ((i * 29) % 34),
+    }));
+    for (let i = 0; i + 1 < nodes.length; i += 1) {
+      const a = nodes[i]!;
+      const b = nodes[i + 1]!;
+      if (Math.abs(a.x - b.x) > 80) continue;
+      const p = (((t / 700 + i * 0.3) % 1) + 1) % 1;
+      ctx.fillStyle = 'rgba(255,180,220,0.12)';
+      for (let k = 0; k <= 10; k += 1)
+        ctx.fillRect(
+          Math.round(a.x + ((b.x - a.x) * k) / 10),
+          Math.round(a.y + ((b.y - a.y) * k) / 10),
+          1,
+          1,
+        );
+      ctx.fillStyle = `${accent}cc`;
+      ctx.fillRect(Math.round(a.x + (b.x - a.x) * p), Math.round(a.y + (b.y - a.y) * p), 2, 2);
+    }
+    for (const n of nodes) {
+      ctx.fillStyle = `${accent}88`;
+      ctx.fillRect(n.x - 1, n.y - 1, 3, 3);
+    }
   }
 }
 
@@ -166,7 +289,7 @@ function hash(col: number): number {
 }
 
 /** Enfeite por cima do chao, por era: grama, parafusos, fios, pedras... */
-function drawGroundDetail(ctx: Ctx, era: EraId, col: number, x: number, y: number): void {
+export function drawGroundDetail(ctx: Ctx, era: EraId, col: number, x: number, y: number): void {
   const roll = hash(col);
   if (roll > 45) return;
   const color: Record<EraId, string> = {
@@ -355,6 +478,78 @@ function drawDropper(ctx: Ctx, x: number, y: number, hanging: boolean): void {
   ctx.fillRect(x + 7, y + 6, 2, 2);
 }
 
+/** Investida: carrinho de engrenagem com chifre; correndo, solta rastro. */
+function drawCharger(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  color: string,
+  t: number,
+  fast: boolean,
+): void {
+  if (fast) {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(x + 13, y + 5, 4, 1);
+    ctx.fillRect(x + 14, y + 8, 5, 1);
+  }
+  ctx.fillStyle = INK;
+  ctx.fillRect(x, y + 3, 12, 7);
+  ctx.fillRect(x - 2, y + 4, 3, 2);
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 1, y + 4, 10, 5);
+  ctx.fillStyle = '#d9dde8';
+  ctx.fillRect(x - 2, y + 4, 2, 1);
+  // Rodas girando.
+  const spin = Math.floor(t / (fast ? 40 : 120)) % 2;
+  ctx.fillStyle = INK;
+  ctx.fillRect(x + 1, y + 9, 4, 3);
+  ctx.fillRect(x + 7, y + 9, 4, 3);
+  ctx.fillStyle = '#9fb0cf';
+  ctx.fillRect(x + 2 + spin, y + 10, 1, 1);
+  ctx.fillRect(x + 8 + spin, y + 10, 1, 1);
+  ctx.fillStyle = fast ? '#ff5f6d' : '#fff';
+  ctx.fillRect(x + 2, y + 5, 2, 2);
+}
+
+/** Bombardeiro: dirigivel com helice e escotilha que pisca antes de soltar. */
+function drawBomber(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  color: string,
+  t: number,
+  ready: boolean,
+): void {
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - 1, y + 2, 14, 8);
+  ctx.fillRect(x + 1, y + 1, 10, 10);
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y + 3, 12, 6);
+  ctx.fillRect(x + 2, y + 2, 8, 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(x + 2, y + 3, 6, 1);
+  // Helice atras.
+  ctx.fillStyle = '#d9dde8';
+  if (Math.floor(t / 50) % 2) ctx.fillRect(x + 13, y + 2, 1, 8);
+  else ctx.fillRect(x + 12, y + 5, 3, 2);
+  // Escotilha: vermelha quando a bomba esta pronta.
+  ctx.fillStyle = ready && Math.floor(t / 200) % 2 ? '#ff5f6d' : INK;
+  ctx.fillRect(x + 4, y + 10, 4, 2);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(x + 2, y + 5, 2, 2);
+}
+
+/** Bomba: bolinha escura com pavio aceso. */
+function drawBomb(ctx: Ctx, x: number, y: number, t: number): void {
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - 1, y, 6, 5);
+  ctx.fillRect(x, y - 1, 4, 7);
+  ctx.fillStyle = '#3d2a52';
+  ctx.fillRect(x, y + 1, 3, 3);
+  ctx.fillStyle = Math.floor(t / 80) % 2 ? '#ffd34d' : '#ff9a3c';
+  ctx.fillRect(x + 2, y - 3, 1, 2);
+}
+
 function drawEnemy(
   ctx: Ctx,
   kind: EnemyKind,
@@ -370,6 +565,53 @@ function drawEnemy(
   else drawProgram(ctx, x, y, attrs);
 }
 
+/**
+ * Um inimigo fora da fase (a faixa do menu), com a pose de repouso de cada um:
+ * blindado inteiro, pingo pendurado, saltador conforme o pulo.
+ */
+export function drawEnemyArt(
+  ctx: Ctx,
+  kind: EnemyKind,
+  era: EraId,
+  x: number,
+  y: number,
+  t: number,
+  pose: { hp?: number; hanging?: boolean; low?: boolean } = {},
+): void {
+  if (kind === 'hopper') drawHopper(ctx, x, y, METAL[era], pose.low ?? true);
+  else if (kind === 'armored') drawArmored(ctx, x, y, METAL[era], pose.hp ?? STAGE.ARMOR_HP, t);
+  else if (kind === 'dropper') drawDropper(ctx, x, y, pose.hanging ?? false);
+  else if (kind === 'charger') drawCharger(ctx, x, y, METAL[era], t, pose.low === false);
+  else if (kind === 'bomber') drawBomber(ctx, x, y, METAL[era], t, true);
+  else drawEnemy(ctx, kind, era, x, y, t, []);
+}
+
+/** Portao fechado (D88): cortina de energia ate o topo, a porta e a lampada. */
+export function drawClosedGate(ctx: Ctx, art: StageArt, x: number, y: number, t: number): void {
+  drawBarrier(ctx, x, y, t);
+  tile(ctx, art, TILESET.DOOR, x, y);
+  ctx.strokeStyle = INK;
+  ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
+  const glow = 0.45 + 0.35 * Math.sin(t / 220);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x + 4, y - 5, 8, 4);
+  ctx.fillStyle = `rgba(88, 224, 200, ${glow})`;
+  ctx.fillRect(x + 5, y - 4, 6, 2);
+}
+
+/** Portao aberto: dois postes baixos e a passagem livre. */
+export function drawOpenGate(ctx: Ctx, x: number, y: number): void {
+  ctx.fillStyle = INK;
+  ctx.fillRect(x, y, 3, T);
+  ctx.fillRect(x + T - 3, y, 3, T);
+  ctx.fillStyle = 'rgba(88, 224, 200, 0.45)';
+  ctx.fillRect(x + 1, y + 1, 1, T - 2);
+  ctx.fillRect(x + T - 2, y + 1, 1, T - 2);
+}
+
+/** Bateria de municao, para quem desenha fora da fase. */
+export const drawBatteryArt = (ctx: Ctx, x: number, y: number): void => drawBattery(ctx, x, y);
+
 function drawExtra(
   ctx: Ctx,
   kind: EnemyKind,
@@ -377,8 +619,16 @@ function drawExtra(
   x: number,
   y: number,
   t: number,
-  state: { hp: number; vy: number; y: number },
+  state: { hp: number; vy: number; y: number; vx: number },
 ): boolean {
+  if (kind === 'charger') {
+    drawCharger(ctx, x, y, METAL[era], t, Math.abs(state.vx) > STAGE.WALKER_SPEED);
+    return true;
+  }
+  if (kind === 'bomber') {
+    drawBomber(ctx, x, y, METAL[era], t, state.vy <= 0);
+    return true;
+  }
   if (kind === 'hopper') drawHopper(ctx, x, y, METAL[era], y >= Math.round(state.y) - 1);
   else if (kind === 'armored') drawArmored(ctx, x, y, METAL[era], state.hp, t);
   else if (kind === 'dropper') drawDropper(ctx, x, y, state.vy === 0);
@@ -461,26 +711,9 @@ export function drawStage(ctx: Ctx, def: StageDef, s: RunState, art: StageArt, t
     }
     const x = g.col * T;
     const y = floorRow * T;
-    if (open) {
-      // Batente aberto: dois postes baixos e a passagem livre.
-      ctx.fillStyle = INK;
-      ctx.fillRect(x, y, 3, T);
-      ctx.fillRect(x + T - 3, y, 3, T);
-      ctx.fillStyle = 'rgba(88, 224, 200, 0.45)';
-      ctx.fillRect(x + 1, y + 1, 1, T - 2);
-      ctx.fillRect(x + T - 2, y + 1, 1, T - 2);
-      return;
-    }
-    drawBarrier(ctx, x, y, t);
-    tile(ctx, art, TILESET.DOOR, x, y);
     // Moldura escura e lampada de "pense aqui" piscando em cima da porta.
-    ctx.strokeStyle = INK;
-    ctx.strokeRect(x + 0.5, y + 0.5, T - 1, T - 1);
-    const glow = 0.45 + 0.35 * Math.sin(t / 220);
-    ctx.fillStyle = INK;
-    ctx.fillRect(x + 4, y - 5, 8, 4);
-    ctx.fillStyle = `rgba(88, 224, 200, ${glow})`;
-    ctx.fillRect(x + 5, y - 4, 6, 2);
+    if (open) drawOpenGate(ctx, x, y);
+    else drawClosedGate(ctx, art, x, y, t);
   });
 
   // Terminal no fim.
@@ -521,6 +754,10 @@ export function drawStage(ctx: Ctx, def: StageDef, s: RunState, art: StageArt, t
   // Tiros.
   for (const shot of s.shots) {
     if (shot.travelled < 0) continue;
+    if (shot.enemy && shot.vx === 0) {
+      drawBomb(ctx, Math.round(shot.x), Math.round(shot.y), t);
+      continue;
+    }
     ctx.fillStyle = INK;
     ctx.fillRect(Math.round(shot.x) - 1, Math.round(shot.y) - 1, 6, 6);
     ctx.fillStyle = shot.enemy ? '#ff9a3c' : '#9af3e2';

@@ -249,7 +249,219 @@ function Body({ data, state, onPress }: Omit<Props, 'sign' | 'wrong'>) {
 
     case 'classify':
       return <Examples data={data} />;
+
+    case 'loop': {
+      const round = data.rounds[state.at] ?? data.rounds.at(-1)!;
+      return (
+        <>
+          <Round at={state.at} total={data.rounds.length} />
+          <p className="gatePanel__target">{t.unit}:</p>
+          <ol className="gatePanel__cloth" aria-label={t.unit}>
+            {round.unit.map((color, i) => (
+              <li
+                key={i}
+                className="gatePanel__thread"
+                data-color={color}
+                aria-label={loomNames[color]}
+              />
+            ))}
+          </ol>
+          <p className="gatePanel__target">
+            <strong>{t.loopTotal.replace('{n}', String(round.total))}</strong>
+          </p>
+          <div className="gatePanel__keys">
+            {round.options.map((n, i) => (
+              <button
+                key={`${state.at}-${n}`}
+                type="button"
+                className="gatePanel__action"
+                data-sfx="none"
+                onClick={() => onPress(i)}
+              >
+                {t.times.replace('{n}', String(n))}
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
+
+    case 'truth': {
+      const row = data.rows[state.at] ?? data.rows.at(-1)!;
+      const op = data.op === 'AND' ? t.and : data.op === 'OR' ? t.or : t.xor;
+      return (
+        <>
+          <Round at={state.at} total={data.rows.length} />
+          <p className="gatePanel__formula">
+            {t.switch} 1 <strong className="gatePanel__op">{op}</strong> {t.switch} 2 {' → '}
+            {t.lamp}
+          </p>
+          <ol className="gatePanel__truth">
+            {data.rows.map((r, i) => (
+              <li key={i} data-now={i === state.at} data-done={i < state.at}>
+                {t.switch} 1: {r[0] ? t.on : t.off} · {t.switch} 2: {r[1] ? t.on : t.off}
+              </li>
+            ))}
+          </ol>
+          <p className="gatePanel__note">
+            {t.switch} 1: <strong>{row[0] ? t.on : t.off}</strong> · {t.switch} 2:{' '}
+            <strong>{row[1] ? t.on : t.off}</strong>
+          </p>
+          <div className="gatePanel__keys">
+            <button
+              type="button"
+              className="gatePanel__action"
+              data-sfx="none"
+              onClick={() => onPress(0)}
+            >
+              {t.stays}
+            </button>
+            <button
+              type="button"
+              className="gatePanel__action"
+              data-sfx="none"
+              onClick={() => onPress(1)}
+            >
+              {t.lights}
+            </button>
+          </div>
+        </>
+      );
+    }
+
+    case 'decode': {
+      const round = data.rounds[state.at] ?? data.rounds.at(-1)!;
+      return (
+        <>
+          <Round at={state.at} total={data.rounds.length} />
+          <p className="gatePanel__target">{t.decodeAsk}</p>
+          <div className="gatePanel__keys gatePanel__keys--bits" aria-hidden="true">
+            {Array.from({ length: data.width }, (_, i) => {
+              const on = (round.value & bitWeight(data.width, i)) !== 0;
+              return (
+                <span key={i} className="gatePanel__bit" data-on={on}>
+                  <small>{bitWeight(data.width, i)}</small>
+                  <strong>{on ? 1 : 0}</strong>
+                </span>
+              );
+            })}
+          </div>
+          <div className="gatePanel__keys">
+            {round.options.map((n, i) => (
+              <button
+                key={`${state.at}-${n}`}
+                type="button"
+                className="gatePanel__action"
+                data-sfx="none"
+                onClick={() => onPress(i)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
+
+    case 'packets': {
+      const sorted = [...data.word].slice(0, state.at).join('');
+      return (
+        <>
+          <p className="gatePanel__note">
+            {t.assembled}: <strong>{sorted.padEnd(data.word.length, '_')}</strong>
+          </p>
+          <div className="gatePanel__keys">
+            {data.order.map((seq, k) => (
+              <button
+                key={k}
+                type="button"
+                className="gatePanel__hop"
+                data-sfx="none"
+                disabled={seq < state.at}
+                onClick={() => onPress(k)}
+              >
+                {t.packet} {seq + 1} · {data.word[seq]}
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
+
+    case 'password': {
+      const options = data.rounds[state.at] ?? data.rounds.at(-1)!;
+      return (
+        <>
+          <Round at={state.at} total={data.rounds.length} />
+          <div className="gatePanel__keys gatePanel__keys--column">
+            {options.map((p, i) => (
+              <button
+                key={`${state.at}-${p}`}
+                type="button"
+                className="gatePanel__hop gatePanel__password"
+                data-sfx="none"
+                onClick={() => onPress(i)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </>
+      );
+    }
+
+    case 'label': {
+      const attrs = data.tests[state.at] ?? data.tests.at(-1)!;
+      return (
+        <>
+          <Examples data={data} />
+          <Round at={state.at} total={data.tests.length} />
+          <p className="gatePanel__note gatePanel__newProgram">
+            {t.newProgram}:{' '}
+            <span
+              className="gatePanel__program"
+              data-shape={attrs[1]}
+              data-color={attrs[0]}
+              data-antenna={attrs[2] === 1}
+              aria-hidden="true"
+            />{' '}
+            <strong>
+              {t.programColors[attrs[0] ?? 0]}, {t.programShapes[attrs[1] ?? 0]},{' '}
+              {t.programAntenna[attrs[2] ?? 0]}
+            </strong>
+          </p>
+          <div className="gatePanel__keys">
+            <button
+              type="button"
+              className="gatePanel__action"
+              data-sfx="none"
+              onClick={() => onPress(0)}
+            >
+              {t.safe}
+            </button>
+            <button
+              type="button"
+              className="gatePanel__action"
+              data-sfx="none"
+              onClick={() => onPress(1)}
+            >
+              {t.virus}
+            </button>
+          </div>
+        </>
+      );
+    }
   }
+}
+
+/** Em que rodada o portao esta. */
+function Round({ at, total }: { at: number; total: number }) {
+  if (total <= 1) return null;
+  return (
+    <p className="gatePanel__note">
+      {t.round.replace('{n}', String(Math.min(at + 1, total))).replace('{m}', String(total))}
+    </p>
+  );
 }
 
 /** A rede da Era 4 em miniatura: origem, fileiras de maquinas e destino. */
@@ -324,7 +536,11 @@ function RouteMap({
 }
 
 /** Exemplos carimbados da Era 6: o jogador acha a regra comparando. */
-export function Examples({ data }: { data: Extract<GadgetData, { kind: 'classify' }> }) {
+export function Examples({
+  data,
+}: {
+  data: Extract<GadgetData, { kind: 'classify' } | { kind: 'label' }>;
+}) {
   const examples = data.examples ?? [];
   if (examples.length === 0) return null;
   return (

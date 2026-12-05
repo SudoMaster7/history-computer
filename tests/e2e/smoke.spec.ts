@@ -316,6 +316,28 @@ test('pular tira o Bit do chao, e a pausa volta ao mapa', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Mapa da jornada' })).toBeVisible();
 });
 
+test('a fase B tem portao proprio: pacotes fora de ordem na 4-B (D90)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, { devMode: true });
+  await openMap(page);
+  await enterStage(page, '4-B');
+  await page.getByRole('button', { name: 'Piloto automático' }).click();
+  const panel = page.locator('.gatePanel');
+  for (let guard = 0; guard < 600 && !(await panel.isVisible()); guard += 1) {
+    const ok = page.getByRole('button', { name: 'Entendi' });
+    if (await ok.isVisible()) await ok.click();
+    else await page.waitForTimeout(150);
+  }
+  await expect(page.getByText('Toque nos pacotes na ordem dos números.')).toBeVisible();
+  // Fora de ordem: conta erro e nada entra na mensagem.
+  await page.getByRole('button', { name: /^Pacote 2 · / }).click();
+  await expect(page.getByText('Não é esse. Pense de novo.')).toBeVisible();
+  for (let n = 1; n <= 4; n += 1) {
+    await page.getByRole('button', { name: new RegExp('^Pacote ' + n + ' · ') }).click();
+  }
+  await expect(panel).toBeHidden();
+});
+
 test('a fase 1-A inteira: portao-tear, terminal, minijogo e a 1-B abre', async ({ page }) => {
   test.setTimeout(150_000);
   await seed(page, { devMode: true });

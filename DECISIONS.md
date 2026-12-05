@@ -1024,3 +1024,47 @@ altura do Bit, com uma cortina de energia fraca acima dela até o topo da tela, 
 não dá para pular por cima. A regra não mudou: a coluna inteira continua bloqueada no
 `core/stage` enquanto o portão estiver fechado, e o contrato "não dá para pular o portão"
 continua valendo. O gerador marca só uma célula `D` por portão.
+
+### D89. A passagem até o portão cresce fase a fase
+
+A Leticia pediu para melhorar o caminho até os portões, aumentando a quantidade e a variedade
+de inimigos conforme as fases: cada fase guarda os inimigos das anteriores e acrescenta outros.
+
+- **Elenco por fase.** Na ordem do mapa, cada fase apresenta um inimigo novo e guarda os de
+  antes: engrenagem (1ª), voador (2ª), torre (3ª), saltador (4ª), blindado (5ª), pingo (6ª).
+  Da 7ª fase em diante o elenco está completo e só cresce a quantidade.
+- **Passagem.** Antes de cada portão (e antes de cada grupo de programas da Era 6), o gerador
+  põe uma fileira de inimigos desse elenco: 2 na primeira fase até 6 na última (`CROWD` em
+  `tools/make-stages.py`). O inimigo mais novo abre a fileira; os outros giram de portão em
+  portão. Uma bateria antes da fileira e outra a cada dois inimigos, para a Difícil fechar.
+- Os trechos escritos à mão de cada fase continuam iguais, com uma exceção: na `logica-B`, o
+  voador logo depois da parede de dois blocos foi afastado duas colunas; com a passagem nova, o
+  robô de referência caía do pulo em cima dele na Difícil.
+- **Faixa do menu.** A animação da tela inicial passou a usar a arte da fase (céu da era em
+  paralaxe, chão com enfeite, a porta única com cortina da D88) e mostra uma passagem com o
+  elenco da era atual, que o Bit derruba a tiro antes de o portão abrir. É enfeite: nada de
+  regra de jogo mora em `MenuBanner.tsx`.
+
+### D90. Portão próprio na fase B, dois inimigos novos e uma janela de jogo maior
+
+Pedido da Leticia: inimigos novos, fases mais vivas e puzzles diferentes para a segunda fase de
+cada era não repetir a primeira; e, se preciso, botões um pouco menores para ganhar tela de jogo.
+
+- **Portão próprio na fase B.** A fase A mantém o portão da D75; a fase B ensina a mesma ideia
+  por outro caminho, em rodadas (toque certo avança, errado conta erro):
+  Laço (1-B, quantas vezes repetir o trecho), Tabela-verdade (2-B, a lâmpada acende? inclui OU
+  exclusivo), Ler bits (3-B, que número está gravado), Pacotes fora de ordem (4-B, remontar a
+  mensagem pela numeração), Senha forte (5-B, a mais difícil de adivinhar, por
+  `passwordStrength`) e Carimbo (6-B, aprender a regra nos exemplos e carimbar programas novos).
+  A 6-B deixou de ter programas andando na fase: o detector de tiro fica na 6-A. O contrato de
+  conteúdo passou a exigir o portão por fase (A e B), não mais um só por era.
+- **Dois inimigos novos**, que entram no elenco da D89 depois do pingo: a **investida** (anda
+  devagar e dispara correndo quando vê o Bit, 4-A) e o **bombardeiro** (paira no alto, vem na
+  direção do Bit e solta bomba quando ele passa embaixo, 4-B). Os dois caem com pisão. Quem fica
+  parado embaixo do bombardeiro leva bomba; quem anda passa.
+- **Fundo vivo por era**: vapor (Mecânica), válvulas piscando (Lógica), chuva de bits
+  (Código), pacotes correndo em cabos (Redes), feixe de varredura e cadeados (Segurança) e uma
+  rede neural pulsando (IA), além de janelas acesas nas silhuetas. Só enfeite, na UI.
+- **Janela de jogo maior.** A fase passou a mostrar as 10 linhas da planta, numa janela
+  quadrada de 10 colunas: na tela do celular ela ocupa a largura toda e fica bem mais alta. Os
+  botões de controle encolheram (faixa de 72 a 132 px de altura), continuando acima dos 44 px.

@@ -395,7 +395,24 @@
     "safe": "seguro",
     "programColors": ["vermelho", "verde", "azul"],
     "programShapes": ["redondo", "quadrado", "triangular"],
-    "programAntenna": ["sem antena", "com antena"]
+    "programAntenna": ["sem antena", "com antena"],
+    "loop": "Toque em quantas vezes o tear repete o trecho.",
+    "truth": "Para cada linha de chaves, diga se a lâmpada acende.",
+    "decode": "Some os bits acesos e toque no número gravado.",
+    "packets": "Toque nos pacotes na ordem dos números.",
+    "password": "Toque na senha mais difícil de adivinhar.",
+    "label": "Carimbe cada programa novo: vírus ou seguro.",
+    "round": "Rodada {n} de {m}",
+    "unit": "Trecho",
+    "loopTotal": "Tecido de {n} fios",
+    "times": "{n} vezes",
+    "xor": "OU exclusivo",
+    "lights": "Acende",
+    "stays": "Apaga",
+    "decodeAsk": "Que número está gravado?",
+    "packet": "Pacote",
+    "assembled": "Mensagem montada",
+    "newProgram": "Programa novo"
   },
   "abilities": {
     "repetir": {

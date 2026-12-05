@@ -18,8 +18,8 @@
     "intro": "Era 1 · Mecânica. Ada Lovelace viu no tear uma máquina que segue um programa guardado fora dela.",
     "signs": [
       "Engrenagens voadoras: atire de longe.",
-      "Cuidado: uma cor pode aparecer duas vezes seguidas no trecho. Conte com calma antes de tocar.",
-      "O último tecido tem um trecho de quatro fios. Quem acha o trecho não precisa decorar o resto.",
+      "Portão-laço: o tear não tece fio por fio, ele REPETE o trecho. Tecido de 8 fios com trecho de 2: quantas voltas?",
+      "Divida o tecido pelo tamanho do trecho. Um cartão curto com um laço faz um pano inteiro.",
       "Chão rachado cai: não pare em cima!",
       "Saltador: atire quando ele descer."
     ],
@@ -40,8 +40,8 @@
     "intro": "Era 2 · Válvulas e Lógica. O ENIAC tinha cerca de 18 mil válvulas, todas ligando e desligando para decidir.",
     "signs": [
       "Seu tiro apaga a faísca da torre.",
-      "Três chaves: a primeira porta é E, a segunda é OU. Comece pela lâmpada: de que ela precisa?",
-      "Duas chaves com NÃO. Pense antes de testar: cada teste errado conta.",
+      "Tabela-verdade da porta OU: para cada linha de chaves, diga se a lâmpada acende. Basta UMA chave ligada.",
+      "OU exclusivo: a lâmpada só acende quando as chaves estão DIFERENTES. As duas ligadas apagam.",
       "Pingo: cai quando você chega perto."
     ],
     "summary": "A resposta veio da combinação das chaves, não de uma ordem gravada. É o poder DECIDIR, a origem do “se… então”."
@@ -61,8 +61,8 @@
     "intro": "Era 3 · Transistor e Linguagens. Programar direto em bits era lento e cheio de erro. Por isso nasceu o compilador.",
     "signs": [
       "Grace Hopper traduzia ordens para a máquina.",
-      "Grave 11. Dica: 8 cabe, sobram 3; o 4 não cabe; o 2 cabe, sobra 1.",
-      "Cinco bits: 16, 8, 4, 2, 1. Com cinco bits dá para contar de 0 a 31."
+      "Agora ao contrário: a máquina gravou os bits, você lê o número. Some o valor de cada bit aceso.",
+      "Cinco bits: 16, 8, 4, 2, 1. Todos acesos dão o maior número que cabe neles."
     ],
     "summary": "Foto, música e mensagem viram fileiras de bits. É o poder CODIFICAR: escrever na língua da máquina."
   },
@@ -81,10 +81,10 @@
     "intro": "Era 4 · Redes. A rede não precisa de um fio só para cada conversa: o pacote usa as ligações que existem.",
     "signs": [
       "Caminho caiu? O pacote desvia.",
-      "Três fileiras de máquinas. Tente de trás para a frente: qual ligação barata chega ao destino?",
-      "Último roteador. Some antes de saltar: o salto mais barato agora nem sempre dá o caminho mais barato."
+      "Os pacotes chegaram fora de ordem! Cada um tem um número. Toque neles do 1 em diante para montar a mensagem.",
+      "Seis pacotes, cada um por um caminho. Quem chega primeiro não é sempre o primeiro da mensagem: siga o número."
     ],
-    "summary": "É o poder CONECTAR: um salto de cada vez, pelo caminho de menor atraso. A internet funciona assim até hoje."
+    "summary": "Cada pacote viaja por um caminho e chega quando der; o número põe tudo em ordem. É o poder CONECTAR, e a internet funciona assim até hoje."
   },
   "seguranca-A": {
     "title": "A cifra de César",
@@ -101,10 +101,10 @@
     "intro": "Era 5 · Web, Nuvem e Segurança. Em 1976 e 1977, a chave pública tornou possível combinar segredos à vista de todos.",
     "signs": [
       "Espiões na rede: atire antes que encostem.",
-      "Chave 3: D vira A, E vira B. Conte três casas para trás em cada letra.",
-      "Última cifra. A palavra é de verdade e tem a ver com segurança: se não fizer sentido, reconte."
+      "Portão-senha: escolha a senha mais difícil de adivinhar. Tamanho e mistura de letras, números e símbolos contam.",
+      "Trocar A por 4 engana pouco. Uma frase comprida é mais forte que uma senha curta cheia de truque."
     ],
-    "summary": "Proteger não é esconder: é deixar a mensagem à vista sem que ninguém leia. É o poder PROTEGER."
+    "summary": "A chave protege a mensagem, e a senha protege a chave: comprida e misturada. É o poder PROTEGER."
   },
   "ia-A": {
     "title": "Aprender com exemplos",
@@ -121,8 +121,8 @@
     "intro": "Era 6 · Inteligência Artificial. Aprender de verdade só se prova com casos que não estavam nos exemplos.",
     "signs": [
       "Só é regra se nenhum seguro tiver igual.",
-      "Todo vírus aqui tem ANTENA.",
-      "Verde parece regra, mas não é. Olhe a forma."
+      "Portão-carimbo: olhe os exemplos e ache o que todo vírus tem. Depois carimbe os programas novos.",
+      "Verde parece regra, mas não é: um verde é seguro. Olhe a forma antes de carimbar."
     ],
     "summary": "O detector não recebe a regra: ele a descobre nos exemplos. É o poder APRENDER, o último antes do BUG Day 0."
   }

@@ -194,6 +194,15 @@ export const STAGE = {
   /** Blindado: anda devagar e aguenta mais tiros. */
   ARMOR_SPEED: 0.3,
   ARMOR_HP: 2,
+  /** Investida: passo de corrida, e a distancia em que ela ve o Bit e dispara. */
+  CHARGER_SPEED: 1.4,
+  CHARGE_PX: 96,
+  /** Bombardeiro: deriva no ar, balanco, alinhamento para soltar, queda e recarga da bomba. */
+  BOMBER_SPEED: 0.35,
+  BOMBER_BOB: 3,
+  BOMB_ALIGN_PX: 6,
+  BOMB_SPEED: 2,
+  BOMB_PERIOD: 90,
   /** Pingo: pendurado no alto, cai quando o Bit chega a esta distancia. */
   DROP_TRIGGER_PX: 72,
   /** Programa (Era 6): velocidade com que vem na direcao do Bit. */

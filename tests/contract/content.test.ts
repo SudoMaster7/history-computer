@@ -32,14 +32,17 @@ function spriteExists(file: string): boolean {
   return existsSync(join(ROOT, 'public', 'sprites', file));
 }
 
-/** A ideia de cada era vira um tipo de portao (D75). */
-const GADGET_OF_ERA: Record<string, GadgetKind> = {
-  mecanica: 'pattern',
-  logica: 'circuit',
-  codigo: 'bits',
-  redes: 'route',
-  seguranca: 'cipher',
-  ia: 'classify',
+/**
+ * A ideia de cada era vira um tipo de portao (D75). A fase B usa outro portao da
+ * mesma ideia (D90), para a segunda fase da era nao repetir o painel da primeira.
+ */
+const GADGET_OF_STAGE: Record<string, { A: GadgetKind; B: GadgetKind }> = {
+  mecanica: { A: 'pattern', B: 'loop' },
+  logica: { A: 'circuit', B: 'truth' },
+  codigo: { A: 'bits', B: 'decode' },
+  redes: { A: 'route', B: 'packets' },
+  seguranca: { A: 'cipher', B: 'password' },
+  ia: { A: 'classify', B: 'label' },
 };
 
 describe('contrato: cada era esta completa', () => {
@@ -103,7 +106,7 @@ describe('contrato: fases e dados cruzados', () => {
     for (const gate of def.gates) {
       expect({ fase: id, portao: gate.data.kind }).toEqual({
         fase: id,
-        portao: GADGET_OF_ERA[def.era],
+        portao: GADGET_OF_STAGE[def.era]?.[id.endsWith('-B') ? 'B' : 'A'],
       });
     }
   });

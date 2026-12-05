@@ -2,6 +2,9 @@
 
 ## Notas
 
+- [fase B com portao proprio, inimigos novos e janela maior](changes/2026-12-05-fase-b-com-portao-proprio-inimigos-novos-e-janela-maior.md) — 2026-12-05
+- [passagem de inimigos ate os portoes e faixa do menu com a arte da fase](changes/2026-12-05-passagem-de-inimigos-ate-os-portoes-e-faixa-do-menu-com-a-ar.md) — 2026-12-05
+
 - [Transformar o RPG em jogo de fases com mapa](changes/2026-11-17-transformar-o-rpg-em-jogo-de-fases-com-mapa.md) — 2026-11-17
 
 - [consertar o CI do GitHub](changes/2026-11-16-consertar-o-ci-do-github.md) — 2026-11-16

@@ -12,6 +12,7 @@ Legenda da planta (a fase e vista de lado; o terminal fica a direita):
   i  placa         D  portao        w  engrenagem que anda
   f  inimigo que voa                t  torre        p  programa (Era 6)
   h  saltador      a  blindado (dois tiros)          v  pingo que cai do alto
+  c  investida (dispara correndo)                   b  bombardeiro (solta bomba)
   m  recarga de municao             x  chao que cai  j  mola
 
 A corrida em si (o robo de referencia chega ao fim sem perder a fase) e
@@ -28,10 +29,27 @@ BASE = 8         # linha do topo do chao no nivel de partida (o chao vai ate a l
 TOP = 5          # o chao nunca sobe acima desta linha
 
 
+# Passagem ate o portao (D89): cada fase apresenta um inimigo novo e guarda os
+# das fases anteriores. A ordem e a do mapa; da setima fase em diante o elenco
+# esta completo e so cresce a quantidade.
+ORDER = [f'{era}-{letter}' for era in ('mecanica', 'logica', 'codigo', 'redes', 'seguranca', 'ia')
+         for letter in 'AB']
+ROSTER = ['walker', 'flyer', 'turret', 'hopper', 'armored', 'dropper', 'charger', 'bomber']
+# Inimigos na passagem de cada portao, fase por fase.
+CROWD = [2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6]
+# Uma recarga a cada tantos inimigos da passagem.
+AMMO_EVERY = 2
+# Espaco depois de cada inimigo: torre e blindado aguentam dois tiros e pedem mais.
+GAP = {'walker': 5, 'flyer': 5, 'turret': 7, 'hopper': 6, 'armored': 7, 'dropper': 6,
+       'charger': 7, 'bomber': 7}
+
+
 class Stage:
     def __init__(self, sid, era):
         self.id = sid
         self.era = era
+        self.index = ORDER.index(sid)
+        self.passages = 0
         self.cols = []
         self.gadgets = []
         self.programs = []
@@ -115,6 +133,12 @@ class Stage:
     def dropper(self):
         return self.mark('v', self.floor - 3)
 
+    def charger(self):
+        return self.mark('c')
+
+    def bomber(self):
+        return self.mark('b', self.floor - 3)
+
     def program(self, attrs):
         self.programs.append(attrs)
         return self.mark('p')
@@ -168,8 +192,34 @@ class Stage:
         # jeito: quem decide e o core, nao o desenho.
         return self.column({self.floor: 'D'})
 
+    def roster(self):
+        """Os inimigos que esta fase conhece: os das anteriores e mais um (D89)."""
+        return ROSTER[:min(self.index + 1, len(ROSTER))]
+
+    def passage(self):
+        """
+        A passagem que leva ao portao: uma fileira de inimigos do elenco da fase.
+        O mais novo vem primeiro (e a vez dele de aparecer); os outros giram de
+        portao para portao, para duas passagens da mesma fase nao serem iguais.
+        Recarga antes, e de novo a cada AMMO_EVERY inimigos.
+        """
+        kinds = self.roster()
+        newest = kinds[-1]
+        others = kinds[:-1] or [newest]
+        n = CROWD[self.index]
+        turn = self.passages * 2 + self.index
+        line = [newest] + [others[(turn + k) % len(others)] for k in range(n - 1)]
+        self.passages += 1
+        self.ammo().run(2)
+        for k, kind in enumerate(line):
+            if k and k % AMMO_EVERY == 0:
+                self.ammo().run(2)
+            getattr(self, kind)().run(GAP[kind])
+        return self.run(2)
+
     def gate(self, data, text):
-        """Checkpoint, placa, e o portao: ocupa a coluna inteira, nao da para pular."""
+        """Passagem, checkpoint, placa, e o portao: ocupa a coluna inteira, nao da para pular."""
+        self.passage()
         self.mark('C').run(2).sign(text).run(4)
         self.gadgets.append(data)
         self.gate_col()
@@ -199,7 +249,7 @@ class Stage:
             if 'D' in c:
                 for near in self.cols[max(0, i - 4):i]:
                     assert '#' in c and '#' in near, (self.id, 'buraco perto do portao')
-                    assert not set('wfthav^xj') & set(near), (self.id, 'perigo colado no portao')
+                    assert not set('wfthavcb^xj') & set(near), (self.id, 'perigo colado no portao')
         return rows
 
 
@@ -240,6 +290,39 @@ def cipher(word, shift):
 
 def classify(attr, value, examples):
     return O([('kind', 'classify'), ('attr', attr), ('value', value), ('examples', examples)])
+
+
+# Portoes da fase B (D90): a mesma ideia da era, por outro caminho.
+
+def loop(*rounds):
+    return O([('kind', 'loop'), ('rounds', [
+        O([('unit', list(unit)), ('total', total), ('options', options)])
+        for unit, total, options in rounds])])
+
+
+def truth(op, rows):
+    return O([('kind', 'truth'), ('op', op), ('rows', [[bool(a), bool(b)] for a, b in rows])])
+
+
+def decode(width, *rounds):
+    for value, options in rounds:
+        assert value in options and 0 <= value < 2 ** width
+    return O([('kind', 'decode'), ('width', width),
+              ('rounds', [O([('value', v), ('options', o)]) for v, o in rounds])])
+
+
+def packets(word, order):
+    assert sorted(order) == list(range(len(word)))
+    return O([('kind', 'packets'), ('word', word), ('order', order)])
+
+
+def password(*rounds):
+    return O([('kind', 'password'), ('rounds', [list(r) for r in rounds])])
+
+
+def label(attr, value, examples, tests):
+    return O([('kind', 'label'), ('attr', attr), ('value', value),
+              ('examples', examples), ('tests', tests)])
 
 
 STYLE = {'A': 1, 'B': 5}
@@ -283,9 +366,9 @@ s = Stage('mecanica-B', 'mecanica')
 (s.start().ammo()
  .sign('Engrenagens voadoras: atire de longe.').run(5)
  .flyer().run(6).pit(3).run(5).frag().run(4).walker().run(4).walker().run(6)
- .gate(pattern('aab', 3, 3), 'Cuidado: uma cor pode aparecer duas vezes seguidas no trecho. Conte com calma antes de tocar.')
+ .gate(loop(('ab', 8, [3, 4, 6]), ('abc', 9, [3, 4, 9])), 'Portão-laço: o tear não tece fio por fio, ele REPETE o trecho. Tecido de 8 fios com trecho de 2: quantas voltas?')
  .run(4).wall(2).run(5).spikes(2).run(5).high_frag().run(3).turret().run(8).pit(2).run(5)
- .gate(pattern('abca', 5, 4), 'O último tecido tem um trecho de quatro fios. Quem acha o trecho não precisa decorar o resto.')
+ .gate(loop(('aab', 12, [3, 4, 6]), ('abca', 12, [3, 4, 12]), ('ab', 10, [4, 5, 10])), 'Divida o tecido pelo tamanho do trecho. Um cartão curto com um laço faz um pano inteiro.')
  .stones().sign('Chão rachado cai: não pare em cima!').run(5).crumble().upper().ammo().run(2).run(3).armored().run(7).sign('Saltador: atire quando ele descer.').run(6).hopper().run(7).run(3).frag().goal())
 add(s, 'Cartões perfurados',
     'Era 1 · Mecânica. Ada Lovelace viu no tear uma máquina que segue um programa guardado fora dela.',
@@ -308,9 +391,9 @@ s = Stage('logica-B', 'logica')
 (s.start().ammo()
  .sign('Seu tiro apaga a faísca da torre.').run(5)
  .turret().run(7).pit(3).run(5).frag().run(4).walker().run(6)
- .gate(circuit([True, False, False], ['AND', 'OR']), 'Três chaves: a primeira porta é E, a segunda é OU. Comece pela lâmpada: de que ela precisa?')
- .run(4).wall(2).run(5).flyer().run(6).high_frag().run(3).spikes(2).run(5)
- .gate(circuit([False, True, True], ['OR', 'AND']), 'Duas chaves com NÃO. Pense antes de testar: cada teste errado conta.')
+ .gate(truth('OR', [(0, 0), (1, 0), (1, 1)]), 'Tabela-verdade da porta OU: para cada linha de chaves, diga se a lâmpada acende. Basta UMA chave ligada.')
+ .run(4).wall(2).run(7).flyer().run(6).high_frag().run(3).spikes(2).run(5)
+ .gate(truth('XOR', [(1, 0), (1, 1), (0, 0), (0, 1)]), 'OU exclusivo: a lâmpada só acende quando as chaves estão DIFERENTES. As duas ligadas apagam.')
  .stairs().stones().upper().ammo().run(2).run(3).hopper().run(7).sign('Pingo: cai quando você chega perto.').run(6).dropper().run(7).run(3).frag().goal())
 add(s, 'O ENIAC decide',
     'Era 2 · Válvulas e Lógica. O ENIAC tinha cerca de 18 mil válvulas, todas ligando e desligando para decidir.',
@@ -333,9 +416,9 @@ s = Stage('codigo-B', 'codigo')
 (s.start().ammo()
  .sign('Grace Hopper traduzia ordens para a máquina.').run(5)
  .turret().run(7).pit(2).run(4).spikes(1).run(5).frag().run(4).walker().run(4).walker().run(6)
- .gate(bits(4, 11), 'Grave 11. Dica: 8 cabe, sobram 3; o 4 não cabe; o 2 cabe, sobra 1.')
+ .gate(decode(4, (6, [6, 10, 3]), (13, [11, 13, 14])), 'Agora ao contrário: a máquina gravou os bits, você lê o número. Some o valor de cada bit aceso.')
  .run(4).wall(2).run(5).flyer().run(6).high_frag().run(3).pit(2).run(5)
- .gate(bits(5, 19), 'Cinco bits: 16, 8, 4, 2, 1. Com cinco bits dá para contar de 0 a 31.')
+ .gate(decode(5, (21, [21, 19, 13]), (10, [10, 5, 20]), (31, [16, 31, 30])), 'Cinco bits: 16, 8, 4, 2, 1. Todos acesos dão o maior número que cabe neles.')
  .stones().upper().crumble().ammo().run(2).run(3).dropper().run(7).armored().run(7).run(3).frag().goal())
 add(s, 'O compilador',
     'Era 3 · Transistor e Linguagens. Programar direto em bits era lento e cheio de erro. Por isso nasceu o compilador.',
@@ -360,15 +443,15 @@ s = Stage('redes-B', 'redes')
 (s.start().ammo()
  .sign('Caminho caiu? O pacote desvia.').run(5)
  .turret().run(7).pit(3).run(5).frag().run(4).walker().run(4).walker().run(6)
- .gate(route([3, 1, 2], [[[1, 6, 6], [7, 7, 2], [5, 1, 5]], [[2, 9, 9], [9, 9, 1], [9, 1, 9]]], [1, 2, 2]),
-       'Três fileiras de máquinas. Tente de trás para a frente: qual ligação barata chega ao destino?')
+ .gate(packets('REDE', [2, 0, 3, 1]),
+       'Os pacotes chegaram fora de ordem! Cada um tem um número. Toque neles do 1 em diante para montar a mensagem.')
  .run(4).pit(3).run(5).flyer().run(6).high_frag().run(3).pit(2).run(5)
- .gate(route([1, 2, 6], [[[8, 9, 2], [1, 3, 9], [2, 2, 2]]], [3, 1, 1]),
-       'Último roteador. Some antes de saltar: o salto mais barato agora nem sempre dá o caminho mais barato.')
+ .gate(packets('PACOTE', [3, 0, 5, 1, 4, 2]),
+       'Seis pacotes, cada um por um caminho. Quem chega primeiro não é sempre o primeiro da mensagem: siga o número.')
  .crumble().stairs().upper().ammo().run(2).run(3).armored().run(7).hopper().run(7).run(3).frag().goal())
 add(s, 'Comutação de pacotes',
     'Era 4 · Redes. A rede não precisa de um fio só para cada conversa: o pacote usa as ligações que existem.',
-    'É o poder CONECTAR: um salto de cada vez, pelo caminho de menor atraso. A internet funciona assim até hoje.')
+    'Cada pacote viaja por um caminho e chega quando der; o número põe tudo em ordem. É o poder CONECTAR, e a internet funciona assim até hoje.')
 
 # Era 5 -- Seguranca: Proteger ---------------------------------------------------------
 s = Stage('seguranca-A', 'seguranca')
@@ -387,25 +470,25 @@ s = Stage('seguranca-B', 'seguranca')
 (s.start().ammo()
  .sign('Espiões na rede: atire antes que encostem.').run(5)
  .turret().run(7).pit(3).run(5).frag().run(4).walker().run(4).walker().run(6)
- .gate(cipher('CHAVE', 3), 'Chave 3: D vira A, E vira B. Conte três casas para trás em cada letra.')
+ .gate(password(['bit2024', 'Bit!2024', 'bit'], ['senha', 'S3nha', 'castelo-azul-27']), 'Portão-senha: escolha a senha mais difícil de adivinhar. Tamanho e mistura de letras, números e símbolos contam.')
  .run(4).spikes(2).run(5).wall(1).run(5).flyer().run(6).high_frag().run(3).pit(2).run(5)
- .gate(cipher('SENHA', 3), 'Última cifra. A palavra é de verdade e tem a ver com segurança: se não fizer sentido, reconte.')
+ .gate(password(['12345678', 'Aa1!', 'tartaruga verde voa'], ['Maria1990', 'm4r1a', 'PeixeDourado#8']), 'Trocar A por 4 engana pouco. Uma frase comprida é mais forte que uma senha curta cheia de truque.')
  .crumble().stones().upper().ammo().run(2).run(3).hopper().run(7).dropper().run(7).armored().run(7).run(3).frag().goal())
 add(s, 'Chave pública',
     'Era 5 · Web, Nuvem e Segurança. Em 1976 e 1977, a chave pública tornou possível combinar segredos à vista de todos.',
-    'Proteger não é esconder: é deixar a mensagem à vista sem que ninguém leia. É o poder PROTEGER.')
+    'A chave protege a mensagem, e a senha protege a chave: comprida e misturada. É o poder PROTEGER.')
 
 # Era 6 -- IA: Aprender ------------------------------------------------------------------
 s = Stage('ia-A', 'ia')
 (s.start().ammo()
  .sign('Ninguém conta a regra: descubra pelos exemplos.').run(5)
  .walker().run(6).pit(2).run(5).frag().run(4)
- .ammo().run(2).mark('C').run(2).sign('Vírus aqui são VERMELHOS. Derrube só eles.').run(5)
+ .passage().ammo().run(2).mark('C').run(2).sign('Vírus aqui são VERMELHOS. Derrube só eles.').run(5)
  .program([0, 0, 0]).run(4).program([1, 1, 0]).run(4).program([0, 2, 1]).run(4).program([2, 0, 1]).run(6))
 s.gadgets.append(classify(0, 0, [[0, 1, 0], [0, 2, 1], [1, 1, 0], [2, 0, 1]]))
 (s.gate_col().run(3)
  .run(4).high_frag().run(3).spikes(1).run(5).flyer().run(6)
- .ammo().run(2).mark('C').run(2).sign('Nova regra: compare a FORMA.').run(5)
+ .passage().ammo().run(2).mark('C').run(2).sign('Nova regra: compare a FORMA.').run(5)
  .program([1, 2, 0]).run(4).program([1, 0, 0]).run(4).program([0, 2, 1]).run(4).program([2, 1, 1]).run(6))
 s.gadgets.append(classify(1, 2, [[1, 2, 0], [2, 2, 1], [1, 0, 0], [0, 1, 1]]))
 (s.gate_col().stairs().upper().ammo().run(2).run(3).hopper().run(7).dropper().run(7).run(3).frag().goal())
@@ -417,15 +500,12 @@ s = Stage('ia-B', 'ia')
 (s.start().ammo()
  .sign('Só é regra se nenhum seguro tiver igual.').run(5)
  .turret().run(7).pit(3).run(5).frag().run(4).walker().run(6)
- .ammo().run(2).mark('C').run(2).sign('Todo vírus aqui tem ANTENA.').run(5)
- .program([0, 0, 1]).run(4).program([2, 1, 0]).run(4).program([1, 2, 1]).run(4).program([0, 1, 0]).run(4).program([2, 2, 1]).run(6))
-s.gadgets.append(classify(2, 1, [[0, 0, 1], [1, 2, 1], [0, 1, 0], [2, 0, 0]]))
-(s.gate_col().run(3)
+ .gate(label(2, 1, [[0, 0, 1], [1, 2, 1], [0, 1, 0], [2, 0, 0]], [[2, 2, 1], [1, 1, 0], [0, 2, 1]]),
+       'Portão-carimbo: olhe os exemplos e ache o que todo vírus tem. Depois carimbe os programas novos.')
  .run(4).wall(2).run(5).flyer().run(6).high_frag().run(3).pit(2).run(5)
- .ammo().run(2).mark('C').run(2).sign('Verde parece regra, mas não é. Olhe a forma.').run(5)
- .program([1, 1, 0]).run(4).program([1, 0, 1]).run(4).program([0, 1, 1]).run(4).program([2, 1, 0]).run(6))
-s.gadgets.append(classify(1, 1, [[1, 1, 0], [0, 1, 1], [1, 0, 1], [2, 2, 0]]))
-(s.gate_col().stones().crumble().upper().ammo().run(2).run(3).armored().run(7).hopper().run(7).dropper().run(7).run(3).frag().goal())
+ .gate(label(1, 1, [[1, 1, 0], [0, 1, 1], [1, 0, 1], [2, 2, 0]], [[0, 1, 0], [1, 2, 1], [2, 1, 1], [0, 0, 0]]),
+       'Verde parece regra, mas não é: um verde é seguro. Olhe a forma antes de carimbar.')
+ .stones().crumble().upper().ammo().run(2).run(3).armored().run(7).hopper().run(7).dropper().run(7).run(3).frag().goal())
 add(s, 'O detector',
     'Era 6 · Inteligência Artificial. Aprender de verdade só se prova com casos que não estavam nos exemplos.',
     'O detector não recebe a regra: ele a descobre nos exemplos. É o poder APRENDER, o último antes do BUG Day 0.')

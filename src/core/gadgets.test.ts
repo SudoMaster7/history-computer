@@ -7,11 +7,15 @@ import {
   circuitLights,
   initialGadget,
   isVirus,
+  logicOutput,
+  loopTimes,
+  passwordStrength,
   patternMissing,
   pressTarget,
   referencePresses,
   routeCost,
   shiftLetter,
+  strongestPassword,
   targetCount,
   validateGadget,
 } from './gadgets';
@@ -169,5 +173,96 @@ describe('dispositivos: toques', () => {
     );
     expect(validateGadget({ kind: 'circuit', neg: [false, true], gates: ['AND'] })).toEqual([]);
     expect(validateGadget({ kind: 'bits', width: 2, value: 9 }).length).toBe(1);
+  });
+});
+
+describe('portoes da fase B (D90)', () => {
+  const GADGETS: GadgetData[] = [
+    { kind: 'loop', rounds: [{ unit: ['a', 'b'], total: 8, options: [3, 4, 6] }] },
+    {
+      kind: 'truth',
+      op: 'XOR',
+      rows: [
+        [true, false],
+        [true, true],
+        [false, false],
+      ],
+    },
+    { kind: 'decode', width: 4, rounds: [{ value: 13, options: [11, 13, 14] }] },
+    { kind: 'packets', word: 'REDE', order: [2, 0, 3, 1] },
+    { kind: 'password', rounds: [['bit', 'Bit!2024', 'bit2024']] },
+    {
+      kind: 'label',
+      attr: 2,
+      value: 1,
+      examples: [
+        [0, 0, 1],
+        [0, 1, 0],
+      ],
+      tests: [
+        [2, 2, 1],
+        [1, 1, 0],
+      ],
+    },
+  ];
+
+  it.each(GADGETS.map((g) => [g.kind, g] as const))(
+    '%s: valido, e os toques de referencia abrem sem erro',
+    (_, g) => {
+      expect(validateGadget(g)).toEqual([]);
+      let s = initialGadget(g);
+      for (const press of referencePresses(g)) s = pressTarget(g, s, press).state;
+      expect(s).toMatchObject({ solved: true, mistakes: 0, perfect: true });
+    },
+  );
+
+  it.each(GADGETS.map((g) => [g.kind, g] as const))(
+    '%s: toque errado conta erro e nao avanca',
+    (_, g) => {
+      const s = initialGadget(g);
+      const right = referencePresses(g)[0]!;
+      const wrong = right === 0 ? 1 : 0;
+      const out = pressTarget(g, s, wrong);
+      expect(out).toMatchObject({ mistake: true, opened: false });
+      expect(out.state.at).toBe(0);
+      expect(targetCount(g, s)).toBeGreaterThan(1);
+    },
+  );
+
+  it('leem a ideia certa: OU exclusivo, laco, senha forte', () => {
+    expect(logicOutput('XOR', true, true)).toBe(false);
+    expect(logicOutput('XOR', true, false)).toBe(true);
+    expect(logicOutput('AND', true, false)).toBe(false);
+    expect(logicOutput('OR', false, true)).toBe(true);
+    expect(loopTimes({ unit: ['a', 'b', 'c'], total: 9 })).toBe(3);
+    expect(loopTimes({ unit: [], total: 9 })).toBe(0);
+    expect(passwordStrength('tartaruga verde voa')).toBeGreaterThan(passwordStrength('Aa1!'));
+    expect(strongestPassword(['123', 'castelo-azul-27', 'S3nha'])).toBe(1);
+  });
+
+  it('acusa dispositivo mal montado', () => {
+    expect(
+      validateGadget({ kind: 'loop', rounds: [{ unit: ['a', 'b'], total: 7, options: [3] }] }),
+    ).not.toEqual([]);
+    expect(validateGadget({ kind: 'loop', rounds: [] })).not.toEqual([]);
+    expect(validateGadget({ kind: 'truth', op: 'AND', rows: [[true]] })).not.toEqual([]);
+    expect(validateGadget({ kind: 'truth', op: 'AND', rows: [] })).not.toEqual([]);
+    expect(
+      validateGadget({ kind: 'decode', width: 2, rounds: [{ value: 9, options: [9] }] }),
+    ).not.toEqual([]);
+    expect(validateGadget({ kind: 'decode', width: 2, rounds: [] })).not.toEqual([]);
+    expect(validateGadget({ kind: 'packets', word: 'AB', order: [0, 0] })).not.toEqual([]);
+    expect(validateGadget({ kind: 'password', rounds: [['abc', 'abd']] })).not.toEqual([]);
+    expect(validateGadget({ kind: 'password', rounds: [] })).not.toEqual([]);
+    expect(
+      validateGadget({ kind: 'label', attr: 0, value: 0, examples: [[0]], tests: [] }),
+    ).not.toEqual([]);
+  });
+
+  it('portao aberto nao muda mais', () => {
+    const g = GADGETS[3]!;
+    let s = initialGadget(g);
+    for (const press of referencePresses(g)) s = pressTarget(g, s, press).state;
+    expect(pressTarget(g, s, 0)).toMatchObject({ mistake: false, opened: false });
   });
 });

@@ -46,6 +46,8 @@ const ENEMY_OF_CHAR: Record<string, EnemyKind> = {
   h: 'hopper',
   a: 'armored',
   v: 'dropper',
+  c: 'charger',
+  b: 'bomber',
 };
 
 export interface StageCell {
@@ -57,7 +59,9 @@ export interface StageCell {
  * Inimigos: engrenagem que anda (walker), faisca que voa (flyer), torre que
  * dispara (turret), saltador que anda aos pulinhos (hopper), blindado que
  * aguenta dois tiros (armored), pingo que cai do alto quando o Bit chega
- * (dropper), e o programa da Era 6 (program), que pode ser virus ou seguro.
+ * (dropper), investida que dispara correndo quando ve o Bit (charger),
+ * bombardeiro que paira e solta bomba em quem passa embaixo (bomber), e o
+ * programa da Era 6 (program), que pode ser virus ou seguro.
  */
 export type EnemyKind =
   | 'walker'
@@ -66,6 +70,8 @@ export type EnemyKind =
   | 'hopper'
   | 'armored'
   | 'dropper'
+  | 'charger'
+  | 'bomber'
   | 'program';
 
 export interface EnemyDef extends StageCell {
@@ -321,13 +327,19 @@ const T = STAGE.TILE;
 /** Velocidade de quem anda (para a esquerda, na direcao do Bit). */
 const SPEED_OF: Partial<Record<EnemyKind, number>> = {
   walker: STAGE.WALKER_SPEED,
+  charger: STAGE.WALKER_SPEED,
   hopper: STAGE.HOPPER_SPEED,
   armored: STAGE.ARMOR_SPEED,
   program: STAGE.PROGRAM_SPEED,
 };
 
 /** Quem anda pelo chao e da meia-volta na beirada e na parede. */
-const PATROLS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['walker', 'hopper', 'armored']);
+const PATROLS: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
+  'walker',
+  'hopper',
+  'armored',
+  'charger',
+]);
 
 function enemyStart(e: EnemyDef): EnemyState {
   return {
@@ -473,6 +485,10 @@ export function enemyPosition(def: StageDef, s: RunState, i: number): { x: numbe
     const phase = (2 * Math.PI * e.t) / STAGE.FLYER_PERIOD;
     return { x: e.x, y: e.y + Math.sin(phase) * STAGE.FLYER_AMP };
   }
+  if (kind === 'bomber') {
+    const phase = (2 * Math.PI * e.t) / STAGE.FLYER_PERIOD;
+    return { x: e.x, y: e.y + Math.sin(phase) * STAGE.BOMBER_BOB };
+  }
   if (kind === 'hopper') {
     const phase = (Math.PI * e.t) / STAGE.HOPPER_PERIOD;
     return { x: e.x, y: e.y - Math.abs(Math.sin(phase)) * STAGE.HOPPER_HEIGHT };
@@ -496,6 +512,8 @@ const STOMPABLE: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
   'flyer',
   'hopper',
   'dropper',
+  'charger',
+  'bomber',
   'program',
 ]);
 
@@ -732,6 +750,31 @@ export function stepRun(
     if (d.kind === 'program' && !isSafeProgram(def, i)) {
       const toward = s.x + STAGE.BODY_W / 2 < e.x + size / 2 ? -1 : 1;
       e.vx = toward * STAGE.PROGRAM_SPEED;
+    }
+    if (d.kind === 'charger') {
+      // Viu o Bit a frente: dispara na direcao dele. Longe, volta ao passo lento.
+      const gap = e.x - (s.x + STAGE.BODY_W);
+      const speed = gap > 0 && gap < STAGE.CHARGE_PX ? STAGE.CHARGER_SPEED : STAGE.WALKER_SPEED;
+      e.vx = Math.sign(e.vx || -1) * speed;
+    }
+    if (d.kind === 'bomber') {
+      // Paira devagar na direcao do Bit e solta bomba quando ele passa embaixo.
+      const center = s.x + STAGE.BODY_W / 2;
+      const mid = e.x + size / 2;
+      e.x += Math.sign(center - mid) * Math.min(STAGE.BOMBER_SPEED, Math.abs(center - mid));
+      if (e.vy <= 0 && Math.abs(center - mid) < STAGE.BOMB_ALIGN_PX) {
+        s.shots.push({
+          x: mid - 2,
+          y: e.y + size,
+          vx: 0,
+          vy: STAGE.BOMB_SPEED,
+          travelled: 0,
+          enemy: true,
+        });
+        e.vy = STAGE.BOMB_PERIOD;
+      } else if (e.vy > 0) {
+        e.vy -= 1;
+      }
     }
     if (PATROLS.has(d.kind) || d.kind === 'program') {
       const nx = e.x + e.vx;
