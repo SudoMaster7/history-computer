@@ -401,7 +401,9 @@ test('o resultado do minijogo fica salvo depois de recarregar', async ({ page })
   await expect(resultado.getByText('Eficiência', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar ao mapa' }).click();
 
-  await page.reload();
+  // Sem esperar o evento "load": no WebKit carregado ele estourava o tempo do teste.
+  // O botao "Jogar" logo abaixo ja espera a tela estar pronta.
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Jogar' }).click();
   await expect(page.getByRole('button', { name: /^Fase 1-A:.*Concluída/ })).toBeVisible();
 });

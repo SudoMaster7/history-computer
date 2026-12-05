@@ -140,11 +140,29 @@ describe('fase: andar e pular (D81)', () => {
     expect(s.x).toBeLessThan(def.checkpoints[0]!.col * STAGE.TILE + STAGE.TILE);
   });
 
-  it('sem coracao, a fase recomeca do zero', () => {
-    const { def } = stage(['.S.C..............', '#######...########']);
-    const { state, events } = run(def, 3000);
-    expect(events).toContainEqual({ type: 'restart' });
-    expect(state.restarts).toBeGreaterThan(0);
+  it('sem coracao, volta ao ultimo checkpoint com os coracoes cheios (D91)', () => {
+    const { def } = stage(['.S.C.....C........', '#############...##']);
+    let state = initialRun(def);
+    for (let i = 0; i < 3000 && state.restarts === 0; i += 1) {
+      state = stepRun(def, state, { right: true, jumpHeld: true }).state;
+    }
+    expect(state.restarts).toBe(1);
+    // Passou dos dois checkpoints antes de cair: volta ao segundo, nao a partida.
+    expect(state.checkpoint).toBe(1);
+    expect(Math.floor(state.x / STAGE.TILE)).toBeGreaterThanOrEqual(def.checkpoints[1]!.col - 1);
+    expect(state.hearts).toBe(state.heartsMax);
+  });
+
+  it('sem coracao, o que ja foi feito continua feito (D91)', () => {
+    const { def } = stage(['.S.C....F..C..........', '##############...#####']);
+    let s = run(def, 3000).state;
+    expect(s.restarts).toBeGreaterThan(0);
+    expect(s.collected[0]).toBe(true);
+    // Sem checkpoint nenhum alcancado, a volta e para a partida.
+    const fresh = { ...initialRun(def), hearts: 1, checkpoint: -1 };
+    s = stepRun(def, { ...fresh, y: 999 }, {}).state;
+    expect(Math.floor(s.x / STAGE.TILE)).toBe(def.spawn.col);
+    expect(s.ammo).toBeGreaterThanOrEqual(DIFFICULTY.normal.AMMO);
   });
 
   it('o robo de referencia pula buraco, parede e espinho', () => {

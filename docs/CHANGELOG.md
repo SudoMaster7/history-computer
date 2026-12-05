@@ -2,6 +2,8 @@
 
 ## Notas
 
+- [voltar ao ultimo checkpoint quando os coracoes acabam](changes/2026-12-05-voltar-ao-ultimo-checkpoint-quando-os-coracoes-acabam.md) — 2026-12-05
+
 - [fase B com portao proprio, inimigos novos e janela maior](changes/2026-12-05-fase-b-com-portao-proprio-inimigos-novos-e-janela-maior.md) — 2026-12-05
 - [passagem de inimigos ate os portoes e faixa do menu com a arte da fase](changes/2026-12-05-passagem-de-inimigos-ate-os-portoes-e-faixa-do-menu-com-a-ar.md) — 2026-12-05
 

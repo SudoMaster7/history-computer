@@ -37,8 +37,13 @@ export const BOSS = {
   HP: 300,
   /** Dano ao chefao = BASE_DAMAGE * multiplicador do poder * eficiencia. */
   BASE_DAMAGE: 40,
-  /** Eficiencia minima do micro-desafio para neutralizar o ataque anunciado. */
-  BLOCK_MIN_EFFICIENCY: 0.5,
+  /**
+   * Eficiencia minima do micro-desafio para neutralizar o ataque anunciado.
+   * 1 = sem erro nenhum (D92). Com 0,5 ninguem perdia coracao: a rodada so acaba
+   * quando o jogador acerta, e o piso de `SCORING.MISTAKE_FLOOR` (0,5) fazia
+   * qualquer resposta terminada passar, por mais erros que tivesse.
+   */
+  BLOCK_MIN_EFFICIENCY: 1,
 } as const;
 
 export const TIME = {

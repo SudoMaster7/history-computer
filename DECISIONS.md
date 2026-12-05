@@ -1068,3 +1068,33 @@ cada era não repetir a primeira; e, se preciso, botões um pouco menores para g
 - **Janela de jogo maior.** A fase passou a mostrar as 10 linhas da planta, numa janela
   quadrada de 10 colunas: na tela do celular ela ocupa a largura toda e fica bem mais alta. Os
   botões de controle encolheram (faixa de 72 a 132 px de altura), continuando acima dos 44 px.
+
+### D91. Sem coração, volta ao último checkpoint
+
+A Leticia notou que o checkpoint não servia para voltar depois de morrer: quando os corações
+acabavam, a fase inteira recomeçava do início. Agora, sem coração, o Bit volta ao **último
+checkpoint alcançado** com os corações cheios, como no Mario. Continuam feitos os portões
+abertos, os fragmentos pegos, as placas lidas e as baterias recolhidas; os inimigos voltam ao
+lugar; a munição volta pelo menos à do começo da fase (`DIFFICULTY[...].AMMO`), para ninguém
+voltar preso sem tiro. Sem checkpoint alcançado, a volta é para a partida. O botão de reiniciar
+da pausa continua recomeçando a fase do zero.
+
+**Revoga** o trecho da D74 "Sem coração, a fase recomeça do início". O contrato de progressão
+não muda: o robô de referência continua tendo de fechar cada fase sem nenhuma volta dessas
+(`restarts` 0).
+
+### D92. No chefão, errar custa coração
+
+A Leticia notou que, no BUG Day 0, mesmo errando o micro-desafio o dano ia no chefão e não no
+Bit. A causa: a rodada só termina quando o jogador acerta (D69), a eficiência nunca cai abaixo
+de `SCORING.MISTAKE_FLOOR` (0,5), e o ataque era neutralizado a partir de
+`BOSS.BLOCK_MIN_EFFICIENCY` 0,5 — qualquer resposta terminada bloqueava.
+
+Agora `BLOCK_MIN_EFFICIENCY` é 1: neutraliza só quem responde sem erro (na Rota, quem acha a
+rota de menor atraso). Com erro, o Bit perde um coração e o BUG não leva golpe. A D69 continua
+valendo para os minijogos da campanha (quem chega ao fim passa; o erro custa estrela).
+
+O contrato de constantes exigia `BLOCK_MIN_EFFICIENCY <= MISTAKE_FLOOR`, que era justamente o
+que deixava errar sem custo. Ele passou a exigir que resposta perfeita sempre neutralize (a luta
+continua vencível, e o contrato de progressão segue vencendo o chefão) e que resposta com um erro
+não neutralize.

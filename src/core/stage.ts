@@ -555,9 +555,25 @@ function respawn(def: StageDef, s: RunState): void {
 }
 
 /**
- * Tira um coracao. `fatal` (buraco, espinho, virus que escapou) ignora a
- * invulnerabilidade e devolve o Bit ao checkpoint. Sem coracao, a fase
- * recomeca do zero -- sem "game over" e sem perder nada salvo.
+ * Coracoes acabaram (D91): volta ao ultimo checkpoint com os coracoes cheios,
+ * como no Mario. Portoes abertos, fragmentos, placas e baterias ja pegas ficam;
+ * os inimigos voltam ao lugar, e a municao volta pelo menos a do comeco da fase.
+ * Sem checkpoint alcancado, a volta e para a partida.
+ */
+function checkpointRestart(def: StageDef, s: RunState): void {
+  respawn(def, s);
+  s.hearts = s.heartsMax;
+  s.ammo = Math.max(s.ammo, DIFFICULTY[s.difficulty].AMMO);
+  s.enemies = def.enemies.map((e, i) =>
+    e.kind === 'program' && s.gates[e.gate]?.solved ? s.enemies[i]! : enemyStart(e),
+  );
+  s.restarts += 1;
+}
+
+/**
+ * Tira um coracao. `fatal` (buraco, espinho) ignora a invulnerabilidade e
+ * devolve o Bit ao checkpoint. Sem coracao, volta ao ultimo checkpoint com os
+ * coracoes cheios (D91) -- sem "game over" e sem perder nada salvo.
  */
 function hurt(def: StageDef, s: RunState, events: RunEvent[], fatal: boolean): RunState {
   if (!fatal && s.invuln > 0) return s;
@@ -571,9 +587,9 @@ function hurt(def: StageDef, s: RunState, events: RunEvent[], fatal: boolean): R
   s.hits += 1;
   events.push({ type: fatal ? 'fall' : 'hit' });
   if (s.hearts <= 0) {
-    const fresh = initialRun(def, s.abilities, s.difficulty);
+    checkpointRestart(def, s);
     events.push({ type: 'restart' });
-    return { ...fresh, restarts: s.restarts + 1, hits: s.hits };
+    return s;
   }
   if (fatal) respawn(def, s);
   else s.invuln = STAGE.INVULN_STEPS;

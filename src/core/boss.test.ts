@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mistakeEfficiency } from './scoring';
 import {
   ATTACKS,
   answer,
@@ -60,6 +61,19 @@ describe('chefao: luta', () => {
     for (let i = 0; i < DIFFICULTY.normal.BOSS_HEARTS; i += 1) b = answer(b, 1, bad).state;
     expect(b.over).toBe('lose');
     expect(answer(b, 1, good).state).toBe(b);
+  });
+
+  it('errar no micro-desafio custa coracao e nao machuca o BUG (D92)', () => {
+    // Um erro so, e o jogador termina a rodada acertando: ainda e resposta errada.
+    const slip = { ok: true, efficiency: mistakeEfficiency(1) };
+    expect(neutralizes(slip)).toBe(false);
+    const b = initialBoss('x');
+    const r = answer(b, 3, slip);
+    expect(r.damage).toBe(0);
+    expect(r.state.hp).toBe(b.hp);
+    expect(r.state.hearts).toBe(b.hearts - 1);
+    // Mesmo com muitos erros (eficiencia no piso), nao bloqueia.
+    expect(neutralizes({ ok: true, efficiency: mistakeEfficiency(99) })).toBe(false);
   });
 
   it('eficiencia baixa nao neutraliza', () => {

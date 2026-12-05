@@ -333,7 +333,7 @@
     "toMap": "Voltar ao mapa",
     "skip": "Ir ao terminal",
     "gotIt": "Entendi",
-    "restart": "Os corações acabaram: a fase recomeçou do início.",
+    "restart": "Os corações acabaram: de volta ao último checkpoint.",
     "fragmentFound": "Fragmento de memória",
     "clearTitle": "Fase concluída!",
     "summaryTitle": "O que você aprendeu",

@@ -263,8 +263,11 @@ describe('contrato: formato das constantes de balanceamento', () => {
     expect(airSteps * STAGE.RUN_SPEED).toBeGreaterThan(3 * STAGE.TILE + STAGE.BODY_W);
     // E uma parede de 2 tiles: altura maxima do pulo.
     expect(STAGE.JUMP_SPEED ** 2 / (2 * STAGE.GRAVITY)).toBeGreaterThan(2 * STAGE.TILE);
-    expect(constants.BOSS.BLOCK_MIN_EFFICIENCY).toBeLessThanOrEqual(
-      constants.SCORING.MISTAKE_FLOOR,
-    );
+    // Chefao (D92): resposta perfeita sempre neutraliza (a luta e vencivel), e
+    // resposta com erro nao neutraliza (errar custa coracao). Antes este contrato
+    // exigia o minimo <= MISTAKE_FLOOR, o que fazia qualquer resposta terminada
+    // bloquear: no chefao, errar nunca tirava coracao.
+    expect(constants.BOSS.BLOCK_MIN_EFFICIENCY).toBeLessThanOrEqual(1);
+    expect(1 - constants.SCORING.MISTAKE_PENALTY).toBeLessThan(constants.BOSS.BLOCK_MIN_EFFICIENCY);
   });
 });
